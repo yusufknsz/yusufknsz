@@ -21,11 +21,15 @@
     },
     {
       "title": "BlockShot - mobile puzzle game",
-      "tags": "Mobile - Published"
+      "tags": "Mobile - Published",
+      "button": "BlockShot on Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.highthree.blockshot"
     },
     {
       "title": "Dakik - planning app",
-      "tags": "Android - Published"
+      "tags": "Android - Published",
+      "button": "Dakik on Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.yuski.dakikapp"
     },
     {
       "title": "Co-op FPS game",

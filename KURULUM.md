@@ -47,6 +47,8 @@ Bir commit'in sayılması için commit e-postasının GitHub hesabında kayıtl�
 
 Başlık en çok 40, etiket en çok 20 karakter.
 
+Tıklanabilir tuş için karta `button` (tuş yazısı) ve `link` (adres) ekle; tuşlar görev günlüğünün altında çıkar.
+
 ## Önizleme
 
 ```

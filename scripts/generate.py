@@ -14,6 +14,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -408,6 +409,24 @@ def quests(items):
     return svg(height, "".join(body), "Private projects, described without names or source code")
 
 
+def button(label, color):
+    """A pixel button. It is a separate image because only whole images can be links on GitHub."""
+    w, h = width(label, 2) + 62, 40
+    body = [rect(4, 0, w - 8, h - 4, color), rect(0, 4, w, h - 12, color),
+            rect(4, h - 4, w - 8, 4, LINE), rect(4, 4, w - 8, h - 12, PANEL)]
+    for i in range(4):  # play triangle
+        body.append(rect(16 + i * 3, 11 + i * 2, 3, 14 - i * 4, color))
+    body.append(f'<g class="hop">{text(40, 11, label, 2, TEXT)}</g>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
+            f'shape-rendering="crispEdges" role="img" aria-label="{escape(label)}">{STYLE}{"".join(body)}</svg>\n')
+
+
+def link_buttons(items):
+    """(file name, label, url) for every project that has a store link."""
+    return [(f"play-{re.sub(r'[^a-z0-9]+', '-', q['button'].lower()).strip('-')}", q["button"], q["link"])
+            for q in items if q.get("link")]
+
+
 def graphql(token, query, variables):
     request = urllib.request.Request(
         "https://api.github.com/graphql",
@@ -494,13 +513,19 @@ def demo():
             "languages": [("C#", .52), ("Java", .18), ("JavaScript", .13), ("Python", .11), ("HTML", .06)]}
 
 
-def readme(has_quests, folder):
+def readme(items, folder):
     cards = [("hero", "Player card"), ("quests", "Quest log: private projects"),
              ("languages", "Languages"), ("map", "Contributions, last 12 months"),
              ("history", "Contributions per year")]
     lines = ['<div align="center">', ""]
-    lines += [f'<img src="{folder}/{name}.svg" width="100%" alt="{alt}">'
-              for name, alt in cards if has_quests or name != "quests"]
+    for name, alt in cards:
+        if name == "quests" and not items:
+            continue
+        lines.append(f'<img src="{folder}/{name}.svg" width="100%" alt="{alt}">')
+        if name == "quests" and link_buttons(items):
+            links = [f'<a href="{escape(url)}"><img src="{folder}/{file}.svg" height="40" alt="{escape(label)}"></a>'
+                     for file, label, url in link_buttons(items)]
+            lines += ["", "<p>" + "&nbsp;&nbsp;".join(links) + "</p>", ""]
     lines += ["", "<sub>Most of my work lives in private repositories. These cards show totals only "
               "and refresh daily.</sub>", "", "</div>", ""]
     return "\n".join(lines)
@@ -538,17 +563,21 @@ def main():
     cards = cards_for(data, items)
     if not items:
         (out / "quests.svg").unlink(missing_ok=True)
+    for old in out.glob("play-*.svg"):
+        old.unlink()
+    for i, (file, label, _) in enumerate(link_buttons(items)):
+        cards[file] = button(label, (GREEN, CYAN, GOLD)[i % 3])
     for name, content in cards.items():
         (out / f"{name}.svg").write_text(content, encoding="utf-8", newline="\n")
 
     if mode == "--demo":
-        page = readme(bool(items), ".").replace('width="100%"', 'width="840" style="display:block;margin:8px auto"')
+        page = readme(items, ".").replace('width="100%"', 'width="840" style="display:block;margin:8px auto"')
         (out / "index.html").write_text(
             f'<!doctype html><meta charset="utf-8"><title>Preview (demo data)</title>'
             f'<body style="background:#010409;color:#8b949e;font-family:sans-serif">{page}',
             encoding="utf-8")
     else:
-        (ROOT / "README.md").write_text(readme(bool(items), "assets"), encoding="utf-8", newline="\n")
+        (ROOT / "README.md").write_text(readme(items, "assets"), encoding="utf-8", newline="\n")
     print(f"Wrote {len(cards)} cards to {out.name}/")
 
 
