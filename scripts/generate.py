@@ -9,6 +9,7 @@ Usage:
   python scripts/generate.py --empty   placeholder cards shown before the first sync
   python scripts/generate.py --demo    random numbers into preview/ (never commit)
 """
+import base64
 import datetime as dt
 import json
 import math
@@ -24,30 +25,10 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG = json.loads((ROOT / "config" / "profile.json").read_text(encoding="utf-8"))
 
 W = 840
-BG, PANEL, LINE, TEXT, DIM = "#0d1020", "#171b33", "#3b4272", "#f4f1de", "#8b90b8"
-GOLD, GREEN, CYAN, PINK, ORANGE, PURPLE = "#ffcd55", "#6ee77a", "#5ad1e6", "#ff6b97", "#ff9f45", "#b28dff"
-BARS = [GOLD, CYAN, GREEN, PINK, PURPLE, ORANGE]
-HEAT = ["#20254a", "#1f5c46", "#2f9e5b", "#6ee77a", "#d4ff8f"]
-
-# "rpg" is the palette above; the others replace it.
-THEMES = {
-    "rpg": {},
-    "gameboy": {
-        "BG": "#9bbc0f", "PANEL": "#8bac0f", "LINE": "#306230", "TEXT": "#0f380f", "DIM": "#306230",
-        "GOLD": "#0f380f", "GREEN": "#0f380f", "CYAN": "#1f4d1f", "PINK": "#0f380f", "ORANGE": "#1f4d1f",
-        "PURPLE": "#0f380f", "BARS": ["#0f380f", "#306230"],
-        "HEAT": ["#8bac0f", "#6f9420", "#4d7a2a", "#306230", "#0f380f"],
-        "SPRITE": {"k": "#0f380f", "h": "#306230", "s": "#9bbc0f", "S": "#8bac0f", "e": "#0f380f",
-                   "w": "#9bbc0f", "m": "#306230", "c": "#306230", "b": "#0f380f", "p": "#0f380f", "g": "#306230"},
-    },
-    "neon": {
-        "BG": "#0b0221", "PANEL": "#1d0b45", "LINE": "#ff2fd0", "TEXT": "#ffffff", "DIM": "#a78bfa",
-        "GOLD": "#ffe600", "GREEN": "#39ff88", "CYAN": "#00f0ff", "PINK": "#ff2fd0", "ORANGE": "#ff8a3d",
-        "PURPLE": "#b14bff", "BARS": ["#ff2fd0", "#00f0ff", "#ffe600", "#39ff88", "#b14bff", "#ff8a3d"],
-        "HEAT": ["#1d0b45", "#4b1d8f", "#8a2be2", "#ff2fd0", "#00f0ff"],
-        "SPRITE": {"k": "#05000f", "h": "#ff2fd0", "c": "#00a8c8", "b": "#3b1a78", "p": "#ffe600", "g": "#ff2fd0"},
-    },
-}
+BG, PANEL, LINE, TEXT, DIM = "#0d1117", "#161d29", "#33475b", "#f4f1de", "#8b9bab"
+GOLD, GREEN, CYAN, BLUE, ORANGE, RED = "#ffcd55", "#6ee77a", "#5ad1e6", "#5b9dff", "#ff9f45", "#ff6b5e"
+BARS = [GOLD, CYAN, GREEN, BLUE, ORANGE, RED]
+HEAT = ["#1b2432", "#1f5c46", "#2f9e5b", "#6ee77a", "#d4ff8f"]
 
 # 5x7 bitmap font, one string per row.
 FONT = {k: v.split() for k, v in {
@@ -105,44 +86,6 @@ FONT = {k: v.split() for k, v in {
     "'": "..#.. ..#.. ..... ..... ..... ..... .....",
 }.items()}
 
-SPRITE = """
-....kkkkkkkk....
-...khhhhhhhhk...
-..khhhhhhhhhhk..
-..khhsssssshhk..
-.pkhssssssssgkp.
-.pkssewsssewskp.
-.pkssessssessk..
-..kssssmmsssSk..
-...kssssssssk...
-..kkcccccccckk..
-.kccccwccwcccck.
-kcckcccccccckcck
-kssk.cccccc.kssk
-.kk.kbbbbbbk.kk.
-....kbbk.kbbk...
-...kkkk...kkkk..
-"""
-SPRITE_COLORS = {"k": "#05060d", "h": "#4a2f22", "s": "#e9b08a", "S": "#c98b68", "e": "#1a1a2e",
-                 "w": "#ffffff", "m": "#8a3b3b", "c": "#3f6fd8", "b": "#2b3050", "p": "#ff6b97",
-                 "g": "#4a2f22"}
-
-
-def apply_theme(name):
-    if name not in THEMES:
-        sys.exit(f"Unknown theme. Choose one of: {', '.join(THEMES)}")
-    base = apply_theme.base
-    theme = THEMES[name]
-    globals().update({key: value for key, value in {**base, **theme}.items() if key != "SPRITE"})
-    SPRITE_COLORS.clear()
-    SPRITE_COLORS.update({**apply_theme.sprite, **theme.get("SPRITE", {})})
-
-
-apply_theme.base = {key: globals()[key] for key in (
-    "BG", "PANEL", "LINE", "TEXT", "DIM", "GOLD", "GREEN", "CYAN", "PINK", "ORANGE", "PURPLE", "BARS", "HEAT")}
-apply_theme.sprite = dict(SPRITE_COLORS)
-
-
 def clean(value):
     """Upper-cases text and folds Turkish letters so the bitmap font can draw it."""
     table = str.maketrans("çğıİöşüÇĞÖŞÜ", "cgiIosuCGOSU")
@@ -184,11 +127,9 @@ def window(height, title):
 
 
 def svg(height, body, label):
-    style = ("<style>.bob{animation:bob 1.2s steps(2,end) infinite}"
-             ".blink{animation:blink 1s steps(2,start) infinite}"
-             "@keyframes bob{50%{transform:translateY(4px)}}"
+    style = ("<style>.blink{animation:blink 1s steps(2,start) infinite}"
              "@keyframes blink{to{visibility:hidden}}"
-             "@media (prefers-reduced-motion:reduce){.bob,.blink{animation:none}}</style>")
+             "@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" '
             f'viewBox="0 0 {W} {height}" shape-rendering="crispEdges" role="img" '
             f'aria-label="{escape(label)}">{style}{body}</svg>\n')
@@ -226,14 +167,10 @@ def hero(data):
     body = [window(300, "PLAYER CARD")]
     body.append(text(W - 20, 20, "SYNCED " + data["updated"] if synced else "AWAITING FIRST SYNC",
                      2, DIM, "end"))
-    body.append(rect(28, 64, 144, 152, PANEL))
-    body.append('<g class="bob">')
-    for row, line in enumerate(SPRITE.split()):
-        for col, key in enumerate(line):
-            if key != ".":
-                body.append(rect(36 + col * 8, 72 + row * 8, 8, 8, SPRITE_COLORS[key]))
-    body.append("</g>")
-    body.append(rect(44, 204, 112, 4, LINE))
+    body.append(rect(24, 64, 152, 152, LINE))
+    photo = base64.b64encode((ROOT / "config" / "avatar.jpg").read_bytes()).decode()
+    body.append(f'<image x="28" y="68" width="144" height="144" preserveAspectRatio="xMidYMid slice" '
+                f'shape-rendering="auto" href="data:image/jpeg;base64,{photo}"/>')
 
     body.append(text(196, 68, CONFIG["name"], 5))
     body.append(text(196, 114, CONFIG["class"], 3, CYAN))
@@ -247,9 +184,9 @@ def hero(data):
 
     stats = [("CONTRIBS", show(xp), GREEN),
              ("REPOS", show(data["repos"] if synced else 0), CYAN),
-             ("PRIVATE", show(data["private"] if synced else 0), PINK),
+             ("PRIVATE", show(data["private"] if synced else 0), BLUE),
              ("BEST RUN", show(best) + (" D" if synced else ""), ORANGE),
-             ("STREAK", show(current) + (" D" if synced else ""), PURPLE)]
+             ("STREAK", show(current) + (" D" if synced else ""), RED)]
     for i, (label, value, color) in enumerate(stats):
         x = 28 + i * 158
         body.append(rect(x, 232, 152, 52, PANEL))
@@ -445,22 +382,6 @@ def cards_for(data, items):
     return cards
 
 
-def gallery(data, items):
-    """One self-contained page that shows every theme next to each other."""
-    columns = []
-    for theme, title in (("rpg", "RPG"), ("gameboy", "Game Boy"), ("neon", "Neon arcade")):
-        apply_theme(theme)
-        cards = cards_for(data, items)
-        order = ("hero", "quests", "languages", "map", "history")
-        body = "".join(cards[n].replace(f'width="{W}" height=', 'width="100%" data-h=', 1) for n in order if n in cards)
-        columns.append(f"<section><h2>{title}</h2>{body}</section>")
-    return ('<!doctype html><meta charset="utf-8"><title>Themes (demo data)</title><style>'
-            "body{margin:0;padding:16px;background:#010409;color:#e6edf3;font-family:sans-serif}"
-            "main{display:flex;flex-wrap:wrap;gap:16px}section{flex:1 1 380px;min-width:0}"
-            "svg{display:block;margin-bottom:8px;height:auto}</style>"
-            f"<main>{''.join(columns)}</main>")
-
-
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "--demo":
@@ -480,9 +401,6 @@ def main():
                   "tags": "Unity - C# - Android", "status": "in progress"},
                  {"title": "Example: playable ad series", "text": "Small HTML5 ads built for mobile networks",
                   "tags": "JavaScript - HTML5", "status": "completed"}]
-    if mode == "--demo":
-        (out / "themes.html").write_text(gallery(data, items), encoding="utf-8")
-    apply_theme(CONFIG.get("theme", "rpg"))
     cards = cards_for(data, items)
     if not items:
         (out / "quests.svg").unlink(missing_ok=True)
