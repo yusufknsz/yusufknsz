@@ -48,10 +48,14 @@ Bir commit'in sayılması için commit e-postasının GitHub hesabında kayıtl�
 
 `status`: `in progress` ya da `completed`. Başlık en çok 44, açıklama ve etiket en çok 62 karakter.
 
+## Görünüm
+
+`config/profile.json` içindeki `theme`: `rpg`, `gameboy` ya da `neon`.
+
 ## Önizleme
 
 ```
 python scripts/generate.py --demo
 ```
 
-`preview/index.html` uydurma sayılarla açılır. `preview/` depoya gönderilmez.
+`preview/index.html` uydurma sayılarla açılır; `preview/themes.html` üç görünümü yan yana gösterir. `preview/` depoya gönderilmez.

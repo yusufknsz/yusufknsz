@@ -29,6 +29,26 @@ GOLD, GREEN, CYAN, PINK, ORANGE, PURPLE = "#ffcd55", "#6ee77a", "#5ad1e6", "#ff6
 BARS = [GOLD, CYAN, GREEN, PINK, PURPLE, ORANGE]
 HEAT = ["#20254a", "#1f5c46", "#2f9e5b", "#6ee77a", "#d4ff8f"]
 
+# "rpg" is the palette above; the others replace it.
+THEMES = {
+    "rpg": {},
+    "gameboy": {
+        "BG": "#9bbc0f", "PANEL": "#8bac0f", "LINE": "#306230", "TEXT": "#0f380f", "DIM": "#306230",
+        "GOLD": "#0f380f", "GREEN": "#0f380f", "CYAN": "#1f4d1f", "PINK": "#0f380f", "ORANGE": "#1f4d1f",
+        "PURPLE": "#0f380f", "BARS": ["#0f380f", "#306230"],
+        "HEAT": ["#8bac0f", "#6f9420", "#4d7a2a", "#306230", "#0f380f"],
+        "SPRITE": {"k": "#0f380f", "h": "#306230", "s": "#9bbc0f", "S": "#8bac0f", "e": "#0f380f",
+                   "w": "#9bbc0f", "m": "#306230", "c": "#306230", "b": "#0f380f", "p": "#0f380f", "g": "#306230"},
+    },
+    "neon": {
+        "BG": "#0b0221", "PANEL": "#1d0b45", "LINE": "#ff2fd0", "TEXT": "#ffffff", "DIM": "#a78bfa",
+        "GOLD": "#ffe600", "GREEN": "#39ff88", "CYAN": "#00f0ff", "PINK": "#ff2fd0", "ORANGE": "#ff8a3d",
+        "PURPLE": "#b14bff", "BARS": ["#ff2fd0", "#00f0ff", "#ffe600", "#39ff88", "#b14bff", "#ff8a3d"],
+        "HEAT": ["#1d0b45", "#4b1d8f", "#8a2be2", "#ff2fd0", "#00f0ff"],
+        "SPRITE": {"k": "#05000f", "h": "#ff2fd0", "c": "#00a8c8", "b": "#3b1a78", "p": "#ffe600", "g": "#ff2fd0"},
+    },
+}
+
 # 5x7 bitmap font, one string per row.
 FONT = {k: v.split() for k, v in {
     "A": ".###. #...# #...# ##### #...# #...# #...#",
@@ -108,6 +128,21 @@ SPRITE_COLORS = {"k": "#05060d", "h": "#4a2f22", "s": "#e9b08a", "S": "#c98b68",
                  "g": "#4a2f22"}
 
 
+def apply_theme(name):
+    if name not in THEMES:
+        sys.exit(f"Unknown theme. Choose one of: {', '.join(THEMES)}")
+    base = apply_theme.base
+    theme = THEMES[name]
+    globals().update({key: value for key, value in {**base, **theme}.items() if key != "SPRITE"})
+    SPRITE_COLORS.clear()
+    SPRITE_COLORS.update({**apply_theme.sprite, **theme.get("SPRITE", {})})
+
+
+apply_theme.base = {key: globals()[key] for key in (
+    "BG", "PANEL", "LINE", "TEXT", "DIM", "GOLD", "GREEN", "CYAN", "PINK", "ORANGE", "PURPLE", "BARS", "HEAT")}
+apply_theme.sprite = dict(SPRITE_COLORS)
+
+
 def clean(value):
     """Upper-cases text and folds Turkish letters so the bitmap font can draw it."""
     table = str.maketrans("çğıİöşüÇĞÖŞÜ", "cgiIosuCGOSU")
@@ -118,7 +153,8 @@ def width(value, size):
     return max(len(clean(value)) * 6 - 1, 0) * size
 
 
-def text(x, y, value, size=2, color=TEXT, anchor="start"):
+def text(x, y, value, size=2, color=None, anchor="start"):
+    color = color or TEXT
     value = clean(value)
     if anchor == "end":
         x -= width(value, size)
@@ -402,6 +438,29 @@ def readme(has_quests, folder):
     return "\n".join(lines)
 
 
+def cards_for(data, items):
+    cards = {"hero": hero(data), "languages": languages(data), "map": world_map(data), "history": history(data)}
+    if items:
+        cards["quests"] = quests(items)
+    return cards
+
+
+def gallery(data, items):
+    """One self-contained page that shows every theme next to each other."""
+    columns = []
+    for theme, title in (("rpg", "RPG"), ("gameboy", "Game Boy"), ("neon", "Neon arcade")):
+        apply_theme(theme)
+        cards = cards_for(data, items)
+        order = ("hero", "quests", "languages", "map", "history")
+        body = "".join(cards[n].replace(f'width="{W}" height=', 'width="100%" data-h=', 1) for n in order if n in cards)
+        columns.append(f"<section><h2>{title}</h2>{body}</section>")
+    return ('<!doctype html><meta charset="utf-8"><title>Themes (demo data)</title><style>'
+            "body{margin:0;padding:16px;background:#010409;color:#e6edf3;font-family:sans-serif}"
+            "main{display:flex;flex-wrap:wrap;gap:16px}section{flex:1 1 380px;min-width:0}"
+            "svg{display:block;margin-bottom:8px;height:auto}</style>"
+            f"<main>{''.join(columns)}</main>")
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "--demo":
@@ -421,10 +480,11 @@ def main():
                   "tags": "Unity - C# - Android", "status": "in progress"},
                  {"title": "Example: playable ad series", "text": "Small HTML5 ads built for mobile networks",
                   "tags": "JavaScript - HTML5", "status": "completed"}]
-    cards = {"hero": hero(data), "languages": languages(data), "map": world_map(data), "history": history(data)}
-    if items:
-        cards["quests"] = quests(items)
-    else:
+    if mode == "--demo":
+        (out / "themes.html").write_text(gallery(data, items), encoding="utf-8")
+    apply_theme(CONFIG.get("theme", "rpg"))
+    cards = cards_for(data, items)
+    if not items:
         (out / "quests.svg").unlink(missing_ok=True)
     for name, content in cards.items():
         (out / f"{name}.svg").write_text(content, encoding="utf-8", newline="\n")
