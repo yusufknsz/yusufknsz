@@ -42,11 +42,10 @@ Bir commit'in sayılması için commit e-postasının GitHub hesabında kayıtl�
 `config/profile.json` içindeki `quests` listesine eklenir. Buraya yazılan her şey herkese açıktır.
 
 ```json
-{ "title": "Mobile puzzle game", "text": "Level system, save data and ad integration",
-  "tags": "Unity - C# - Android", "status": "in progress" }
+{ "title": "Mobile puzzle games", "tags": "Unity" }
 ```
 
-`status`: `in progress` ya da `completed`. Başlık en çok 44, açıklama ve etiket en çok 62 karakter.
+Başlık en çok 40, etiket en çok 20 karakter.
 
 ## Önizleme
 

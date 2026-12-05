@@ -3,6 +3,57 @@
   "name": "Yusuf",
   "class": "Game Developer",
   "tagline": "Unity - C# - Playable Ads - Mobile",
-  "hidden_languages": ["ShaderLab", "HLSL", "GLSL", "Objective-C++", "Metal"],
-  "quests": []
+  "hidden_languages": [
+    "ShaderLab",
+    "HLSL",
+    "GLSL",
+    "Objective-C++",
+    "Metal"
+  ],
+  "quests": [
+    {
+      "title": "Problem Detectives - root cause game",
+      "tags": "Co-op - Published"
+    },
+    {
+      "title": "SMED - learn the SMED method",
+      "tags": "Edu - Published"
+    },
+    {
+      "title": "BlockShot - mobile puzzle game",
+      "tags": "Mobile - Published"
+    },
+    {
+      "title": "Dakik - planning app",
+      "tags": "Kotlin - Android"
+    },
+    {
+      "title": "Co-op FPS game",
+      "tags": "Unity"
+    },
+    {
+      "title": "Psychological PC game",
+      "tags": "Unity"
+    },
+    {
+      "title": "Co-op simulator game",
+      "tags": "Unity"
+    },
+    {
+      "title": "Adventure game",
+      "tags": "Unity"
+    },
+    {
+      "title": "Management simulator",
+      "tags": "Unity"
+    },
+    {
+      "title": "Mobile puzzle games",
+      "tags": "Unity"
+    },
+    {
+      "title": "Handy developer tools",
+      "tags": "Unity - Python"
+    }
+  ]
 }

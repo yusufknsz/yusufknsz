@@ -393,23 +393,17 @@ def history(data):
 
 
 def quests(items):
-    height = 60 + len(items) * 90
+    height = 62 + len(items) * 40
     body = [window(height, "QUEST LOG - PRIVATE PROJECTS")]
     body.append(text(W - 20, 20, "SOURCE CODE SEALED", 2, DIM, "end"))
     for i, quest in enumerate(items):
-        y = 58 + i * 90
-        done = quest.get("status", "").lower() == "completed"
-        color = GREEN if done else ORANGE
+        y = 56 + i * 40
+        color = BARS[i % len(BARS)]
         body.append(f'<g class="drop" style="animation-delay:{i * 0.18:.2f}s">')
-        body.append(rect(28, y, W - 56, 80, PANEL))
-        body.append(rect(28, y, 6, 80, color))
-        body.append(text(48, y + 10, quest["title"][:44], 2))
-        body.append(text(48, y + 34, quest["text"][:62], 2, DIM))
-        body.append(text(48, y + 56, quest.get("tags", "")[:62], 2, CYAN))
-        label = "CLEARED" if done else "IN PROGRESS"
-        body.append(text(W - 44, y + 10, label, 2, color, "end"))
-        if not done:
-            body.append(rect(W - 44 - width(label, 2) - 18, y + 14, 8, 8, color, ' class="blink"'))
+        body.append(rect(28, y, W - 56, 32, PANEL))
+        body.append(rect(28, y, 6, 32, color))
+        body.append(text(48, y + 9, quest["title"][:40], 2))
+        body.append(text(W - 44, y + 9, quest.get("tags", "")[:20], 2, CYAN, "end"))
         body.append("</g>")
     return svg(height, "".join(body), "Private projects, described without names or source code")
 
@@ -538,9 +532,9 @@ def main():
         items = json.loads(draft.read_text(encoding="utf-8"))
     if mode == "--demo" and not items:
         items = [{"title": "Example: mobile puzzle game", "text": "Level system, save data and ad integration",
-                  "tags": "Unity - C# - Android", "status": "in progress"},
+                  "tags": "Unity - C# - Android"},
                  {"title": "Example: playable ad series", "text": "Small HTML5 ads built for mobile networks",
-                  "tags": "JavaScript - HTML5", "status": "completed"}]
+                  "tags": "JavaScript - HTML5"}]
     cards = cards_for(data, items)
     if not items:
         (out / "quests.svg").unlink(missing_ok=True)
