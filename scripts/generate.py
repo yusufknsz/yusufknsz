@@ -148,6 +148,12 @@ STYLE = """<style>
 .flame{animation:blink .3s steps(2,start) infinite}
 .stars{animation:drift 9s linear infinite}
 .coin{animation:fly 4s linear infinite both}
+.drop{animation:drop .5s ease-out both}
+.hop{animation:hop 6s ease-in-out infinite}
+.laser{animation:laser 4s linear infinite both}
+.rock{animation:rock 4s linear infinite both}
+.quake{animation:quake 4s linear infinite}
+.score{animation:score 1.333s ease-out infinite both}
 .spin{animation:spin .8s steps(4,end) infinite alternate;transform-box:fill-box;transform-origin:center}
 @keyframes in{from{opacity:0}to{opacity:1}}
 @keyframes wave{0%,8%,100%{opacity:1}3%{opacity:.35}}
@@ -155,10 +161,39 @@ STYLE = """<style>
 @keyframes twinkle{50%{opacity:.15}}
 @keyframes bob{from{transform:translateY(-6px)}to{transform:translateY(8px)}}
 @keyframes drift{to{transform:translateX(-342px)}}
-@keyframes fly{from{transform:translateX(0)}to{transform:translateX(-250px)}}
+@keyframes fly{0%{transform:translateX(0);opacity:0}3%{opacity:1}100%{transform:translateX(-214px);opacity:1}}
+@keyframes drop{0%{opacity:0;transform:translateY(-22px)}60%{opacity:1;transform:translateY(4px)}80%{transform:translateY(-2px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes hop{0%,8%,100%{transform:translateY(0)}3%{transform:translateY(-8px)}6%{transform:translateY(2px)}}
+@keyframes laser{0%{transform:translateX(0);opacity:1}19%{transform:translateX(150px);opacity:1}20%,100%{opacity:0}}
+@keyframes rock{0%{transform:translateX(40px);opacity:1}20%{transform:translateX(0);opacity:1}21%,70%{opacity:0}100%{transform:translateX(40px);opacity:1}}
+@keyframes quake{0%,19%,28%,100%{transform:translate(0,0)}20%{transform:translate(-5px,3px)}22%{transform:translate(5px,-3px)}24%{transform:translate(-3px,2px)}26%{transform:translate(2px,-1px)}}
+@keyframes score{0%{opacity:1;transform:translateY(0)}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 @keyframes spin{from{transform:scaleX(1)}to{transform:scaleX(.2)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>"""
+
+# Particle burst: eight pixels fly out, then rest for the remainder of the period.
+SPARKS = [(18, 0), (13, 13), (0, 18), (-13, 13), (-18, 0), (-13, -13), (0, -18), (13, -13)]
+STYLE = STYLE.replace("</style>", "".join(
+    f"@keyframes p{i}{{0%{{opacity:1;transform:translate(0,0)}}14%{{opacity:1}}"
+    f"22%,100%{{opacity:0;transform:translate({dx}px,{dy}px)}}}}" for i, (dx, dy) in enumerate(SPARKS)) + "</style>")
+
+
+def burst(x, y, color, delay, period, size=4):
+    return "".join(
+        rect(x - size // 2, y - size // 2, size, size, color,
+             f' opacity="0" style="animation:p{i} {period:.3f}s ease-out {delay:.2f}s infinite"')
+        for i in range(len(SPARKS)))
+
+
+def dropping(x, y, value, size, color, delay):
+    """Letters fall into place one by one, then hop in a wave now and then."""
+    out = []
+    for i, char in enumerate(clean(value)):
+        out.append(f'<g class="drop" style="animation-delay:{delay + i * 0.06:.2f}s">'
+                   f'<g class="hop" style="animation-delay:{2 + i * 0.08:.2f}s">'
+                   + text(x + i * 6 * size, y, char, size, color) + "</g></g>")
+    return "".join(out)
 
 
 def intro(delay, wave=None, name="run"):
@@ -172,7 +207,8 @@ def space_scene(x, y, w, h):
     """A small looping side-scroller: the ship collects coins while stars pass."""
     rng = random.Random(3)
     out = [f'<clipPath id="sky"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath>',
-           rect(x - 4, y - 4, w + 8, h + 8, LINE), rect(x, y, w, h, PANEL), '<g clip-path="url(#sky)">']
+           '<g class="quake">', rect(x - 4, y - 4, w + 8, h + 8, LINE), rect(x, y, w, h, PANEL),
+           '<g clip-path="url(#sky)">']
     stars = [(rng.randrange(0, w, 3), rng.randrange(6, h - 8, 3), rng.choice([3, 3, 6]),
               rng.choice([TEXT, DIM, DIM, CYAN]), rng.random() * 2) for _ in range(34)]
     out.append('<g class="stars">')
@@ -192,6 +228,17 @@ def space_scene(x, y, w, h):
             if key != ".":
                 extra = ' class="flame"' if key in "yo" else ""
                 out.append(rect(x + 28 + col * 6, y + h // 2 - 27 + row * 6, 6, 6, SHIP_COLORS[key], extra))
+    out.append("</g>")
+    mid = y + h // 2
+    rock_x = x + 262
+    out.append('<g class="laser">' + rect(x + 104, mid - 24, 18, 4, RED) + "</g>")
+    out.append('<g class="rock">' + rect(rock_x, mid - 32, 18, 20, DIM) + rect(rock_x - 4, mid - 28, 26, 12, DIM)
+               + rect(rock_x + 4, mid - 26, 6, 6, LINE) + "</g>")
+    for color, delay, size in ((ORANGE, 0.8, 8), (GOLD, 0.88, 5), (TEXT, 0.96, 3)):
+        out.append(burst(rock_x + 9, mid - 22, color, delay, 4, size))
+    out.append(burst(x + 100, mid, GOLD, 4, 4 / 3))
+    out.append('<g class="score" opacity="0" style="animation-delay:4s">'
+               + text(x + 104, mid + 24, "+10", 2, GOLD) + "</g>")
     out.append("</g></g>")
     return "".join(out)
 
@@ -235,8 +282,8 @@ def hero(data):
     body.append(text(W - 20, 20, "SYNCED " + data["updated"] if synced else "AWAITING FIRST SYNC",
                      2, DIM, "end"))
     body.append(space_scene(470, 66, 338, 96))
-    body.append(text(28, 68, CONFIG["name"], 5))
-    body.append(text(28, 114, CONFIG["class"], 3, CYAN))
+    body.append(dropping(28, 68, CONFIG["name"], 5, TEXT, 0.1))
+    body.append(dropping(28, 114, CONFIG["class"], 3, CYAN, 0.5))
     body.append(rect(28 + width(CONFIG["class"], 3) + 8, 132, 15, 4, CYAN, ' class="blink"'))
     body.append(text(28, 146, CONFIG["tagline"], 2, DIM))
     body.append(text(28, 178, "LV " + (str(level) if synced else "??"), 3, GOLD))
@@ -247,6 +294,10 @@ def hero(data):
         body.append(rect(x, 178, 12, 21, PANEL))
         if i < filled:
             body.append(rect(x, 178, 12, 21, GOLD, intro(0.4 + i * 0.04, 2 + i * 0.05)))
+    if filled:
+        tip = 140 + (filled - 1) * 16 + 6
+        body.append(burst(tip, 188, GOLD, 0.4 + filled * 0.04, 3))
+        body.append(burst(tip, 188, TEXT, 0.5 + filled * 0.04, 3, 3))
     body.append(text(W - 28, 206, f"XP {xp:,} / {next_xp:,}" if synced else "XP ???", 2, DIM, "end"))
 
     stats = [("CONTRIBS", show(xp), GREEN),
@@ -257,7 +308,7 @@ def hero(data):
     for i, (label, value, color) in enumerate(stats):
         x = 28 + i * 158
         body.append(rect(x, 232, 152, 52, PANEL))
-        body.append(f'<g{intro(0.6 + i * 0.25)}>' + text(x + 76, 240, value, 3, color, "middle")
+        body.append(f'<g class="drop" style="animation-delay:{0.6 + i * 0.25:.2f}s">' + text(x + 76, 240, value, 3, color, "middle")
                     + text(x + 76, 266, label, 2, DIM, "middle") + "</g>")
     return svg(300, "".join(body), f"{CONFIG['name']}, {CONFIG['class']}: GitHub player card")
 
@@ -279,6 +330,7 @@ def languages(data):
             if c < filled:
                 body.append(rect(260 + c * 12, y - 2, 9, 18, color,
                                  intro(i * 0.15 + c * 0.03, 2 + i * 0.2 + c * 0.04)))
+        body.append(burst(260 + (filled - 1) * 12 + 5, y + 7, color, i * 0.15 + filled * 0.03, 7))
         body.append(text(W - 28, y, f"{share * 100:.0f}%", 2, color, "end"))
     return svg(height, "".join(body), "Programming languages used across all repositories")
 
@@ -306,6 +358,9 @@ def world_map(data):
         if level:
             body.append(rect(x, y, 12, 12, HEAT[level],
                              intro(week * 0.03 + day * 0.02, 2 + week * 0.05 + day * 0.03)))
+        if level == 4 and slot % 3 == 0:
+            body.append(rect(x + 3, y + 3, 3, 3, TEXT,
+                             f' class="twinkle" style="animation-delay:{slot % 11 * 0.2:.1f}s"'))
     body.append(text(W - 28, 188, "MORE", 2, DIM, "end"))
     for i, color in enumerate(HEAT):
         body.append(rect(W - 174 + i * 18, 188, 14, 14, color))
@@ -326,9 +381,12 @@ def history(data):
         blocks = math.ceil(value / top * 14) if value else 0
         for b in range(blocks):
             body.append(rect(x - 28, 216 - (b + 1) * 10, 56, 8, BARS[i % len(BARS)],
-                             intro(i * 0.2 + b * 0.08, 2 + i * 0.3 + b * 0.07, "grow")))
+                             f' class="drop" style="animation-delay:{i * 0.2 + b * 0.09:.2f}s"'))
         body.append(f'<g{intro(i * 0.2 + blocks * 0.08)}>'
                     + text(x, 216 - blocks * 10 - 22, f"{value:,}", 2, TEXT, "middle") + "</g>")
+        if value == top:
+            for n, (dx, color) in enumerate(((-62, GOLD), (62, CYAN), (-46, GREEN))):
+                body.append(burst(x + dx, 90 + n * 22, color, 2 + n * 0.7, 3.5))
         body.append(rect(x - 34, 218, 68, 4, LINE))
         body.append(text(x, 232, year, 2, DIM, "middle"))
     return svg(260, "".join(body), "Contributions per year")
@@ -342,6 +400,7 @@ def quests(items):
         y = 58 + i * 90
         done = quest.get("status", "").lower() == "completed"
         color = GREEN if done else ORANGE
+        body.append(f'<g class="drop" style="animation-delay:{i * 0.18:.2f}s">')
         body.append(rect(28, y, W - 56, 80, PANEL))
         body.append(rect(28, y, 6, 80, color))
         body.append(text(48, y + 10, quest["title"][:44], 2))
@@ -351,6 +410,7 @@ def quests(items):
         body.append(text(W - 44, y + 10, label, 2, color, "end"))
         if not done:
             body.append(rect(W - 44 - width(label, 2) - 18, y + 14, 8, 8, color, ' class="blink"'))
+        body.append("</g>")
     return svg(height, "".join(body), "Private projects, described without names or source code")
 
 
@@ -473,6 +533,9 @@ def main():
 
     out.mkdir(exist_ok=True)
     items = CONFIG["quests"]
+    draft = ROOT / "preview" / "quests_draft.json"
+    if mode == "--demo" and draft.exists():
+        items = json.loads(draft.read_text(encoding="utf-8"))
     if mode == "--demo" and not items:
         items = [{"title": "Example: mobile puzzle game", "text": "Level system, save data and ad integration",
                   "tags": "Unity - C# - Android", "status": "in progress"},
