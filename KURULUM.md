@@ -48,10 +48,6 @@ Bir commit'in sayılması için commit e-postasının GitHub hesabında kayıtl�
 
 `status`: `in progress` ya da `completed`. Başlık en çok 44, açıklama ve etiket en çok 62 karakter.
 
-## Karttaki fotoğraf
-
-`config/avatar.jpg`. Profil fotoğrafını değiştirirsen bu dosyayı da yenisiyle değiştir.
-
 ## Önizleme
 
 ```

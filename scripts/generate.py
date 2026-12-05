@@ -9,7 +9,6 @@ Usage:
   python scripts/generate.py --empty   placeholder cards shown before the first sync
   python scripts/generate.py --demo    random numbers into preview/ (never commit)
 """
-import base64
 import datetime as dt
 import json
 import math
@@ -126,13 +125,81 @@ def window(height, title):
     ])
 
 
+SHIP = """
+.rr.........
+.rrr........
+..cccc......
+yoccccccc...
+yyccccwwccc.
+yoccccccc...
+..cccc......
+.rrr........
+.rr.........
+"""
+SHIP_COLORS = {"r": RED, "c": CYAN, "w": TEXT, "y": GOLD, "o": ORANGE}
+
+STYLE = """<style>
+.in{animation:in .25s steps(1,end) both}
+.run{animation:in .25s steps(1,end) both,wave 6s linear infinite}
+.grow{animation:in .25s steps(1,end) both,wave 7s linear infinite}
+.blink{animation:blink 1s steps(2,start) infinite}
+.twinkle{animation:twinkle 2.4s steps(3,end) infinite}
+.ship{animation:bob 1.6s steps(4,end) infinite alternate}
+.flame{animation:blink .3s steps(2,start) infinite}
+.stars{animation:drift 9s linear infinite}
+.coin{animation:fly 4s linear infinite both}
+.spin{animation:spin .8s steps(4,end) infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes in{from{opacity:0}to{opacity:1}}
+@keyframes wave{0%,8%,100%{opacity:1}3%{opacity:.35}}
+@keyframes blink{to{visibility:hidden}}
+@keyframes twinkle{50%{opacity:.15}}
+@keyframes bob{from{transform:translateY(-6px)}to{transform:translateY(8px)}}
+@keyframes drift{to{transform:translateX(-342px)}}
+@keyframes fly{from{transform:translateX(0)}to{transform:translateX(-250px)}}
+@keyframes spin{from{transform:scaleX(1)}to{transform:scaleX(.2)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>"""
+
+
+def intro(delay, wave=None, name="run"):
+    """Appears after `delay` seconds; with `wave`, a light then keeps running across."""
+    if wave is None:
+        return f' class="in" style="animation-delay:{delay:.2f}s"'
+    return f' class="{name}" style="animation-delay:{delay:.2f}s,{wave:.2f}s"'
+
+
+def space_scene(x, y, w, h):
+    """A small looping side-scroller: the ship collects coins while stars pass."""
+    rng = random.Random(3)
+    out = [f'<clipPath id="sky"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath>',
+           rect(x - 4, y - 4, w + 8, h + 8, LINE), rect(x, y, w, h, PANEL), '<g clip-path="url(#sky)">']
+    stars = [(rng.randrange(0, w, 3), rng.randrange(6, h - 8, 3), rng.choice([3, 3, 6]),
+              rng.choice([TEXT, DIM, DIM, CYAN]), rng.random() * 2) for _ in range(34)]
+    out.append('<g class="stars">')
+    for copy in (0, w):  # two copies make the scroll seamless
+        for sx, sy, size, color, delay in stars:
+            out.append(rect(x + sx + copy, y + sy, size, size, color,
+                            f' class="twinkle" style="animation-delay:{delay:.1f}s"'))
+    out.append("</g>")
+    for i in range(3):
+        cx, cy = x + w - 24, y + h // 2 - 8
+        out.append(f'<g class="coin" style="animation-delay:{i * 4 / 3:.2f}s"><g class="spin">'
+                   + rect(cx + 4, cy, 8, 16, GOLD) + rect(cx, cy + 4, 16, 8, GOLD)
+                   + rect(cx + 6, cy + 4, 4, 8, ORANGE) + "</g></g>")
+    out.append('<g class="ship">')
+    for row, line in enumerate(SHIP.split()):
+        for col, key in enumerate(line):
+            if key != ".":
+                extra = ' class="flame"' if key in "yo" else ""
+                out.append(rect(x + 28 + col * 6, y + h // 2 - 27 + row * 6, 6, 6, SHIP_COLORS[key], extra))
+    out.append("</g></g>")
+    return "".join(out)
+
+
 def svg(height, body, label):
-    style = ("<style>.blink{animation:blink 1s steps(2,start) infinite}"
-             "@keyframes blink{to{visibility:hidden}}"
-             "@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" '
             f'viewBox="0 0 {W} {height}" shape-rendering="crispEdges" role="img" '
-            f'aria-label="{escape(label)}">{style}{body}</svg>\n')
+            f'aria-label="{escape(label)}">{STYLE}{body}</svg>\n')
 
 
 def level_of(xp):
@@ -167,19 +234,19 @@ def hero(data):
     body = [window(300, "PLAYER CARD")]
     body.append(text(W - 20, 20, "SYNCED " + data["updated"] if synced else "AWAITING FIRST SYNC",
                      2, DIM, "end"))
-    body.append(rect(24, 64, 152, 152, LINE))
-    photo = base64.b64encode((ROOT / "config" / "avatar.jpg").read_bytes()).decode()
-    body.append(f'<image x="28" y="68" width="144" height="144" preserveAspectRatio="xMidYMid slice" '
-                f'shape-rendering="auto" href="data:image/jpeg;base64,{photo}"/>')
-
-    body.append(text(196, 68, CONFIG["name"], 5))
-    body.append(text(196, 114, CONFIG["class"], 3, CYAN))
-    body.append(text(196, 146, CONFIG["tagline"], 2, DIM))
-    body.append(text(196, 178, "LV " + (str(level) if synced else "??"), 3, GOLD))
-    cells = 30
+    body.append(space_scene(470, 66, 338, 96))
+    body.append(text(28, 68, CONFIG["name"], 5))
+    body.append(text(28, 114, CONFIG["class"], 3, CYAN))
+    body.append(rect(28 + width(CONFIG["class"], 3) + 8, 132, 15, 4, CYAN, ' class="blink"'))
+    body.append(text(28, 146, CONFIG["tagline"], 2, DIM))
+    body.append(text(28, 178, "LV " + (str(level) if synced else "??"), 3, GOLD))
+    cells = 42
     filled = round(progress * cells) if synced else 0
     for i in range(cells):
-        body.append(rect(316 + i * 16, 178, 12, 21, GOLD if i < filled else PANEL))
+        x = 140 + i * 16
+        body.append(rect(x, 178, 12, 21, PANEL))
+        if i < filled:
+            body.append(rect(x, 178, 12, 21, GOLD, intro(0.4 + i * 0.04, 2 + i * 0.05)))
     body.append(text(W - 28, 206, f"XP {xp:,} / {next_xp:,}" if synced else "XP ???", 2, DIM, "end"))
 
     stats = [("CONTRIBS", show(xp), GREEN),
@@ -190,8 +257,8 @@ def hero(data):
     for i, (label, value, color) in enumerate(stats):
         x = 28 + i * 158
         body.append(rect(x, 232, 152, 52, PANEL))
-        body.append(text(x + 76, 240, value, 3, color, "middle"))
-        body.append(text(x + 76, 266, label, 2, DIM, "middle"))
+        body.append(f'<g{intro(0.6 + i * 0.25)}>' + text(x + 76, 240, value, 3, color, "middle")
+                    + text(x + 76, 266, label, 2, DIM, "middle") + "</g>")
     return svg(300, "".join(body), f"{CONFIG['name']}, {CONFIG['class']}: GitHub player card")
 
 
@@ -208,7 +275,10 @@ def languages(data):
         cells = 40
         filled = max(round(share * cells), 1)
         for c in range(cells):
-            body.append(rect(260 + c * 12, y - 2, 9, 18, color if c < filled else PANEL))
+            body.append(rect(260 + c * 12, y - 2, 9, 18, PANEL))
+            if c < filled:
+                body.append(rect(260 + c * 12, y - 2, 9, 18, color,
+                                 intro(i * 0.15 + c * 0.03, 2 + i * 0.2 + c * 0.04)))
         body.append(text(W - 28, y, f"{share * 100:.0f}%", 2, color, "end"))
     return svg(height, "".join(body), "Programming languages used across all repositories")
 
@@ -230,7 +300,12 @@ def world_map(data):
     for i, count in enumerate(counts):
         slot = i + offset
         level = 0 if not count else 1 + sum(count > cut for cut in cuts)
-        body.append(rect(left + slot // 7 * 15, 64 + slot % 7 * 15, 12, 12, HEAT[level]))
+        week, day = slot // 7, slot % 7
+        x, y = left + week * 15, 64 + day * 15
+        body.append(rect(x, y, 12, 12, HEAT[0]))
+        if level:
+            body.append(rect(x, y, 12, 12, HEAT[level],
+                             intro(week * 0.03 + day * 0.02, 2 + week * 0.05 + day * 0.03)))
     body.append(text(W - 28, 188, "MORE", 2, DIM, "end"))
     for i, color in enumerate(HEAT):
         body.append(rect(W - 174 + i * 18, 188, 14, 14, color))
@@ -250,8 +325,10 @@ def history(data):
         x = 28 + i * slot + slot // 2
         blocks = math.ceil(value / top * 14) if value else 0
         for b in range(blocks):
-            body.append(rect(x - 28, 216 - (b + 1) * 10, 56, 8, BARS[i % len(BARS)]))
-        body.append(text(x, 216 - blocks * 10 - 22, f"{value:,}", 2, TEXT, "middle"))
+            body.append(rect(x - 28, 216 - (b + 1) * 10, 56, 8, BARS[i % len(BARS)],
+                             intro(i * 0.2 + b * 0.08, 2 + i * 0.3 + b * 0.07, "grow")))
+        body.append(f'<g{intro(i * 0.2 + blocks * 0.08)}>'
+                    + text(x, 216 - blocks * 10 - 22, f"{value:,}", 2, TEXT, "middle") + "</g>")
         body.append(rect(x - 34, 218, 68, 4, LINE))
         body.append(text(x, 232, year, 2, DIM, "middle"))
     return svg(260, "".join(body), "Contributions per year")
